@@ -16,6 +16,7 @@ Last tested on OS API `2.2.1 (4)` and Home Assistant `2026.7.4`
 - Sensors for each station to show status
 - Sensors for water level, next runtime, last runtime and rain delay stop time
 - Entities to edit programs and adjust station run times
+- Rain delay number (hours) to set or clear the rain delay from the UI; it shows the hours left, and setting 0 clears it
 - Switches for each program and station to enable/disable program or station
 - Switch to enable/disable OpenSprinkler controller operation
 - Actions to run and stop stations
