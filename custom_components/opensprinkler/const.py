@@ -12,6 +12,9 @@ CONF_SHIFT_SEQUENTIAL_STATIONS = "shift_sequential_stations"
 CONF_WATER_LEVEL = "water_level"
 CONF_RAIN_DELAY = "rain_delay"
 CONF_PAUSE_SECONDS = "pause_duration"
+CONF_REPEAT_COUNT = "repeat_count"
+CONF_REPEAT_INTERVAL = "repeat_interval"
+CONF_ANNOTATION = "annotation"
 
 QUEUE_OPTION_APPEND = "append"
 QUEUE_OPTION_PREEMPT = "preempt"
@@ -61,6 +64,14 @@ SCHEMA_SERVICE_RUN_ONCE = {
     vol.Optional(CONF_QUEUE_OPTION): vol.In(
         [QUEUE_OPTION_APPEND, QUEUE_OPTION_PREEMPT, QUEUE_OPTION_REPLACE]
     ),
+    # Repeats (firmware 2.2.1(4)+): the count and the interval go together.
+    vol.Inclusive(CONF_REPEAT_COUNT, "repeat"): vol.All(
+        vol.Coerce(int), vol.Range(min=0, max=65535)
+    ),
+    vol.Inclusive(CONF_REPEAT_INTERVAL, "repeat"): vol.All(
+        vol.Coerce(int), vol.Range(min=0, max=65535)
+    ),
+    vol.Optional(CONF_ANNOTATION): vol.All(cv.string, vol.Length(min=1, max=32)),
 }
 
 SCHEMA_SERVICE_RUN_PROGRAM = {

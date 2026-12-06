@@ -181,6 +181,24 @@ data:
     - 30
 ```
 
+On firmware 2.2.1(4) or later, `run_once` can also repeat. Set `repeat_count` and `repeat_interval` (minutes)
+together; both must be above 0. The controller then creates a program named "Run-once with repeat", and
+the optional `annotation` is added to that name.
+
+```yaml
+action: opensprinkler.run_once
+target:
+  entity_id: switch.opensprinkler_enabled # Controller enabled switch
+data:
+  repeat_count: 3 # Number of repeats. Optional.
+  repeat_interval: 15 # Minutes between repeats. Required with repeat_count.
+  annotation: N # Label added to the repeat program's name. Optional.
+  run_seconds:
+    - 60
+    - 0
+    - 30
+```
+
 ### Stop Examples
 
 #### Stop Station Example
