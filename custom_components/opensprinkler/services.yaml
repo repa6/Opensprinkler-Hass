@@ -46,6 +46,25 @@ run_once:
             - append
             - preempt
             - replace
+    repeat_count:
+      example: 3
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: box
+    repeat_interval:
+      example: 15
+      selector:
+        number:
+          min: 0
+          max: 1440
+          mode: box
+          unit_of_measurement: "min"
+    annotation:
+      example: "N"
+      selector:
+        text:
 
 run_program:
   fields:
