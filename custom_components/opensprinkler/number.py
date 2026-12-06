@@ -1,6 +1,7 @@
 """Component providing support for OpenSprinkler number entities."""
 
 import logging
+import math
 from typing import Callable
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity
@@ -8,7 +9,11 @@ from homeassistant.const import CONF_NAME, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.util import slugify
 
-from . import OpenSprinklerNumber, OpenSprinklerProgramEntity
+from . import (
+    OpenSprinklerControllerEntity,
+    OpenSprinklerNumber,
+    OpenSprinklerProgramEntity,
+)
 from .const import DOMAIN, START_TIME_SUNRISE, START_TIME_SUNSET
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,6 +35,8 @@ def _create_entities(hass: HomeAssistant, entry: dict):
     controller = hass.data[DOMAIN][entry.entry_id]["controller"]
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     name = entry.data[CONF_NAME]
+
+    entities.append(RainDelayNumber(entry, name, controller, coordinator))
 
     for _, program in controller.programs.items():
         for _, station in controller.stations.items():
@@ -581,4 +588,82 @@ class ProgramStartTimeRepeatIntervalNumber(
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
         await self._program.set_program_start_repeat_interval(int(value))
+        await self._coordinator.async_request_refresh()
+
+
+class RainDelayNumber(OpenSprinklerControllerEntity, OpenSprinklerNumber, NumberEntity):
+    """Represent a number for the controller rain delay in hours.
+
+    The value shows the hours left on the current rain delay (0 when none is
+    active). Setting a value starts a new rain delay of that many hours from
+    now; setting 0 clears the rain delay.
+    """
+
+    def __init__(self, entry, name, controller, coordinator):
+        """Set up a new OpenSprinkler rain delay number."""
+        self._controller = controller
+        self._entity_type = "number"
+        super().__init__(entry, name, coordinator)
+
+    @property
+    def device_class(self):
+        """Return the device class."""
+        return NumberDeviceClass.DURATION
+
+    @property
+    def name(self) -> str:
+        """Return the name of this number including the controller name."""
+        return f"{self._name} Rain Delay"
+
+    @property
+    def unique_id(self) -> str:
+        """Return a unique, Home Assistant friendly identifier for this entity."""
+        return slugify(f"{self._entry.unique_id}_{self._entity_type}_rain_delay")
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        """The unit of measurement that the number's value is expressed in."""
+        return "h"
+
+    @property
+    def mode(self) -> str:
+        """Defines how the number should be displayed in the UI."""
+        return "box"
+
+    @property
+    def icon(self) -> str:
+        """Return icon."""
+        return "mdi:weather-rainy"
+
+    @property
+    def native_max_value(self) -> float:
+        """The maximum accepted value in hours (firmware limit)."""
+        return 32767.0
+
+    @property
+    def native_min_value(self) -> float:
+        """The minimum accepted value; 0 clears the rain delay."""
+        return 0.0
+
+    @property
+    def native_step(self) -> float:
+        """Rain delay is set in whole hours."""
+        return 1.0
+
+    @property
+    def native_value(self) -> float:
+        """Return the hours left on the current rain delay, rounded up."""
+        if not self._controller.rain_delay_active:
+            return 0
+
+        stop_time = self._controller.rain_delay_stop_time
+        device_time = self._controller.device_time
+        if not stop_time or device_time is None:
+            return 0
+
+        return max(0, math.ceil((stop_time - device_time) / 3600))
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set the rain delay in hours; 0 clears it."""
+        await self._controller.set_rain_delay(round(value))
         await self._coordinator.async_request_refresh()
