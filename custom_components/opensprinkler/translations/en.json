@@ -90,6 +90,18 @@
         "queue_option": {
           "name": "Scheduling option",
           "description": "How to schedule this run: append (run after others), preempt (run now and pause others), or replace (run now and cancel others). Optional, defaults to replace. Requires firmware 2.2.1(4) or later."
+        },
+        "repeat_count": {
+          "name": "Repeat count",
+          "description": "Number of times to repeat the run. Set it together with the repeat interval. Optional, defaults to 0 (no repeats). Requires firmware 2.2.1(4) or later."
+        },
+        "repeat_interval": {
+          "name": "Repeat interval",
+          "description": "Minutes between repeats. Must be above 0 when the repeat count is above 0. Optional. Requires firmware 2.2.1(4) or later."
+        },
+        "annotation": {
+          "name": "Annotation",
+          "description": "Label added to the name of the program the controller creates for a repeating run (e.g. 'N' or '>N'). Optional. Requires firmware 2.2.1(4) or later."
         }
       }
     },

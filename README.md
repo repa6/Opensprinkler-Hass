@@ -16,6 +16,7 @@ Last tested on OS API `2.2.1 (4)` and Home Assistant `2026.7.4`
 - Sensors for each station to show status
 - Sensors for water level, next runtime, last runtime and rain delay stop time
 - Entities to edit programs and adjust station run times
+- Rain delay number (hours) to set or clear the rain delay from the UI; it shows the hours left, and setting 0 clears it
 - Switches for each program and station to enable/disable program or station
 - Switch to enable/disable OpenSprinkler controller operation
 - Actions to run and stop stations
@@ -175,6 +176,24 @@ target:
 data:
   use_weather_adjustment: false # Apply weather-based adjustment to run durations. Optional.
   queue_option: replace # How to queue this run. Optional. Other options: append, preempt.
+  run_seconds:
+    - 60
+    - 0
+    - 30
+```
+
+On firmware 2.2.1(4) or later, `run_once` can also repeat. Set `repeat_count` and `repeat_interval` (minutes)
+together; both must be above 0. The controller then creates a program named "Run-once with repeat", and
+the optional `annotation` is added to that name.
+
+```yaml
+action: opensprinkler.run_once
+target:
+  entity_id: switch.opensprinkler_enabled # Controller enabled switch
+data:
+  repeat_count: 3 # Number of repeats. Optional.
+  repeat_interval: 15 # Minutes between repeats. Required with repeat_count.
+  annotation: N # Label added to the repeat program's name. Optional.
   run_seconds:
     - 60
     - 0

@@ -1,6 +1,7 @@
 """OpenSprinkler integration."""
 
 import asyncio
+import json
 import logging
 from datetime import timedelta
 
@@ -394,6 +395,28 @@ class OpenSprinklerTime(OpenSprinklerEntity):
     """Define a generic OpenSprinkler time."""
 
 
+def _run_once_extras(repeat_count, repeat_interval, annotation) -> dict:
+    """Build the optional /cr params for repeats (cnt, int) and name (anno).
+
+    The firmware requires the interval to be above 0 exactly when the count is.
+    """
+    extras: dict = {}
+    if repeat_count is not None or repeat_interval is not None:
+        count = int(repeat_count or 0)
+        interval = int(repeat_interval or 0)
+        if (count > 0) != (interval > 0):
+            raise ValueError(
+                "repeat_count and repeat_interval must both be above 0 to repeat"
+            )
+        if count > 0:
+            extras["cnt"] = count
+            extras["int"] = interval
+    if annotation:
+        annotation = str(annotation).strip()
+        extras["anno"] = annotation if annotation.startswith(">") else ">" + annotation
+    return extras
+
+
 class OpenSprinklerControllerEntity:
     async def run_once(
         self,
@@ -401,10 +424,19 @@ class OpenSprinklerControllerEntity:
         continue_running_stations=None,
         use_weather_adjustment=None,
         queue_option=None,
+        repeat_count=None,
+        repeat_interval=None,
+        annotation=None,
     ):
         """Run once program."""
         await self.run(
-            run_seconds, continue_running_stations, use_weather_adjustment, queue_option
+            run_seconds,
+            continue_running_stations,
+            use_weather_adjustment,
+            queue_option,
+            repeat_count=repeat_count,
+            repeat_interval=repeat_interval,
+            annotation=annotation,
         )
         return
 
@@ -414,6 +446,9 @@ class OpenSprinklerControllerEntity:
         continue_running_stations=None,
         use_weather_adjustment=None,
         queue_option=None,
+        repeat_count=None,
+        repeat_interval=None,
+        annotation=None,
     ):
         """Run controller program."""
         if run_seconds is None or (
@@ -431,6 +466,7 @@ class OpenSprinklerControllerEntity:
             kwargs["uwt"] = int(use_weather_adjustment)
         if queue_option is not None:
             kwargs["qo"] = QUEUE_OPTION_VALUES[queue_option]
+        extras = _run_once_extras(repeat_count, repeat_interval, annotation)
 
         await self._controller.refresh()
 
@@ -445,7 +481,7 @@ class OpenSprinklerControllerEntity:
                     if seconds is not None
                     else (station.seconds_remaining if continue_running_stations else 0)
                 )
-            await self._controller.run_once_program(run_seconds_list, **kwargs)
+            await self._run_once_program(run_seconds_list, kwargs, extras)
             await self._coordinator.async_request_refresh()
             return
 
@@ -465,13 +501,24 @@ class OpenSprinklerControllerEntity:
                     else (station.seconds_remaining if continue_running_stations else 0)
                 )
 
-            await self._controller.run_once_program(run_seconds_list, **kwargs)
+            await self._run_once_program(run_seconds_list, kwargs, extras)
             await self._coordinator.async_request_refresh()
             return
 
-        await self._controller.run_once_program([int(s) for s in run_seconds], **kwargs)
+        await self._run_once_program([int(s) for s in run_seconds], kwargs, extras)
         await self._coordinator.async_request_refresh()
         return
+
+    async def _run_once_program(self, station_times, kwargs, extras):
+        """Send a run-once program, adding repeat/annotation params if set."""
+        if not extras:
+            await self._controller.run_once_program(station_times, **kwargs)
+            return
+
+        # pyopensprinkler's run_once_program has no cnt/int/anno arguments,
+        # so build the /cr request directly in the same format it uses.
+        t = json.dumps(station_times).replace(" ", "")
+        await self._controller.request("/cr", {**kwargs, **extras}, f"t={t}")
 
     async def stop(self, shift_sequential_stations=None):
         """Stops all stations."""
